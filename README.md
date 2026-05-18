@@ -94,12 +94,6 @@ Si la creación falla, el cambio de estado se revierte y se registra el error en
 No se permiten citas con fecha y hora en el pasado.
 Esta regla se aplica mediante la anotación `@Future` en el campo `fechaHora` de la entidad `Cita`.
 
-<<<<<<< HEAD
----
-=======
-***
->>>>>>>
-
 ## Escenarios de prueba — Reglas de Negocio
 
 | Escenario | Input esperado | Respuesta esperada |
