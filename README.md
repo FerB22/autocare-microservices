@@ -98,7 +98,7 @@ Esta regla se aplica mediante la anotación `@Future` en el campo `fechaHora` de
 ---
 =======
 ***
->>>>>>> 4631e4fd7fba52ed2009beaad814c46137aa9fd5
+>>>>>>>
 
 ## Escenarios de prueba — Reglas de Negocio
 
