@@ -1,11 +1,13 @@
 package com.autocare.hr_service.controller;
 
+import com.autocare.hr_service.dto.MecanicoRequestDTO;
 import com.autocare.hr_service.model.Mecanico;
 import com.autocare.hr_service.service.MecanicoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,118 +15,79 @@ import java.util.Optional;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-/**
- * Controlador REST para el microservicio de Recursos Humanos (hr-service).
- * Expone los endpoints HTTP para administrar el ciclo de vida y disponibilidad de los mecánicos.
- * @RestController Asegura que todos los métodos devuelvan los datos serializados en el body (JSON).
- */
-@Tag(name = "Mecánicos", description = "Gestión de mecánicos del taller") // Anotación para documentar el controlador en Swagger UI.
+// Controlador REST para la entidad Mecanico.
+@Tag(name = "Mecánicos", description = "Gestión de mecánicos del taller")
 @RestController
 @RequestMapping("/mecanicos")
 public class MecanicoController {
 
-    // Dependencia del servicio inyectada. Al ser 'final', garantizamos que 
-    // su estado es inmutable una vez que el bean es inicializado por Spring.
+    // Servicio encargado de la lógica de negocio de mecánicos.
     private final MecanicoService mecanicoService;
 
-    /**
-     * Inyección de dependencias por constructor.
-     * Es la forma recomendada en Spring Boot, ya que facilita la creación de 
-     * pruebas unitarias inyectando un mock del servicio sin necesidad de usar Reflection.
-     */
+    // Constructor con inyección de dependencias del servicio.
     public MecanicoController(MecanicoService mecanicoService) {
         this.mecanicoService = mecanicoService;
     }
 
-    /**
-     * Endpoint GET genérico para listar la colección completa.
-     * Retorna HTTP 200 (OK) por defecto mediante ResponseEntity.ok().
-     */
+    // Listar todos los mecánicos registrados.
     @Operation(summary = "Listar todos los mecánicos")
     @GetMapping
     public ResponseEntity<List<Mecanico>> listar() {
         return ResponseEntity.ok(mecanicoService.listarTodos());
     }
 
-    /**
-     * Endpoint GET para recuperar un mecánico específico por su clave primaria.
-     * @PathVariable extrae la variable "{id}" de la URI y la mapea al parámetro.
-     */
+    // Obtener un mecánico por su identificador.
     @Operation(summary = "Obtener por ID")
     @GetMapping("/{id}")
     public ResponseEntity<Object> buscarPorId(@PathVariable String id) {
         Optional<Mecanico> resultado = mecanicoService.buscarPorId(id);
-        
+
         if (resultado.isPresent()) {
             return ResponseEntity.ok(resultado.get());
         }
-        
-        // Si no se encuentra, es imperativo devolver HTTP 404 (Not Found) estructurando 
-        // la respuesta en un JSON mediante Map.of() para facilitar la lectura en el frontend.
+
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-            .body(Map.of("error", "Mecánico no encontrado con ID: " + id));
+                .body(Map.of("error", "Mecánico no encontrado con ID: " + id));
     }
 
-    // GET /mecanicos/disponibles → lista los libres
-    /**
-     * Endpoint GET de filtrado rápido.
-     * Muy útil en la arquitectura para que el 'order-service' consulte 
-     * a quién puede asignarle un nuevo trabajo de forma inmediata.
-     */
+    // Listar solo los mecánicos que están disponibles.
+    @Operation(summary = "Listar mecánicos disponibles")
     @GetMapping("/disponibles")
     public ResponseEntity<List<Mecanico>> listarDisponibles() {
         return ResponseEntity.ok(mecanicoService.buscarDisponibles());
     }
 
-    // GET /mecanicos/especialidad/Motor → filtra por especialidad
-    /**
-     * Endpoint GET que filtra la colección basándose en un atributo específico.
-     */
+    // Buscar mecánicos por especialidad.
+    @Operation(summary = "Buscar por especialidad")
     @GetMapping("/especialidad/{especialidad}")
-    public ResponseEntity<List<Mecanico>> buscarPorEspecialidad(
-            @PathVariable String especialidad) {
+    public ResponseEntity<List<Mecanico>> buscarPorEspecialidad(@PathVariable String especialidad) {
         return ResponseEntity.ok(mecanicoService.buscarPorEspecialidad(especialidad));
     }
 
-    // GET /mecanicos/disponibles/Motor → libres Y con esa especialidad
-    /**
-     * Endpoint GET con filtrado combinado.
-     * Agrupa criterios (disponibilidad + especialidad) en una sola ruta para 
-     * optimizar las consultas y reducir las peticiones desde el cliente.
-     */
+    // Buscar mecánicos disponibles en una especialidad concreta.
+    @Operation(summary = "Buscar disponibles por especialidad")
     @GetMapping("/disponibles/{especialidad}")
-    public ResponseEntity<List<Mecanico>> disponiblesPorEspecialidad(
-            @PathVariable String especialidad) {
+    public ResponseEntity<List<Mecanico>> disponiblesPorEspecialidad(@PathVariable String especialidad) {
         return ResponseEntity.ok(mecanicoService.buscarDisponiblesPorEspecialidad(especialidad));
     }
 
-    /**
-     * Endpoint POST para registrar un nuevo recurso.
-     * @Valid Activa la validación de Jakarta Bean Validation sobre el DTO/Modelo de entrada.
-     * @RequestBody Mapea el cuerpo JSON entrante hacia el objeto Java 'Mecanico'.
-     */
+    // Crear un nuevo mecánico a partir de los datos recibidos.
     @Operation(summary = "Crear nuevo mecánico")
     @PostMapping
-    public ResponseEntity<Object> crear(@Valid @RequestBody Mecanico mecanico) {
+    public ResponseEntity<Object> crear(@Valid @RequestBody MecanicoRequestDTO dto) {
         try {
-            // Un POST exitoso debe devolver HTTP 201 (Created) según las convenciones REST.
+            Mecanico mecanico = mapearDtoAEntidad(dto);
+
             return ResponseEntity.status(HttpStatus.CREATED)
-                .body(mecanicoService.guardar(mecanico));
+                    .body(mecanicoService.guardar(mecanico));
         } catch (RuntimeException e) {
-            // Si se rompe una regla de negocio en el servicio, atrapamos la excepción 
-            // y devolvemos un HTTP 400 (Bad Request).
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("error", e.getMessage()));
+                    .body(Map.of("error", e.getMessage()));
         }
     }
 
-    // PATCH /mecanicos/{id}/disponibilidad?disponible=false
-    /**
-     * Endpoint PATCH para actualizaciones parciales.
-     * El estándar REST dicta que si solo mutamos un atributo (la disponibilidad), 
-     * se debe usar PATCH y no PUT.
-     * @RequestParam extrae el valor booleano desde la cadena de consulta (query string).
-     */
+    // Cambiar la disponibilidad de un mecánico existente.
+    @Operation(summary = "Cambiar disponibilidad")
     @PatchMapping("/{id}/disponibilidad")
     public ResponseEntity<Object> cambiarDisponibilidad(
             @PathVariable String id,
@@ -132,41 +95,45 @@ public class MecanicoController {
         try {
             return ResponseEntity.ok(mecanicoService.cambiarDisponibilidad(id, disponible));
         } catch (RuntimeException e) {
-            // Si el mecánico no existe, devuelve HTTP 404.
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", e.getMessage()));
+                    .body(Map.of("error", e.getMessage()));
         }
     }
 
-    /**
-     * Endpoint PUT para la actualización completa (reemplazo) del recurso.
-     * Exige que se envíe la representación completa del objeto Mecanico.
-     */
+    // Actualizar los datos de un mecánico identificado por su ID.
+    @Operation(summary = "Actualizar mecánico")
     @PutMapping("/{id}")
     public ResponseEntity<Object> actualizar(@PathVariable String id,
-                                              @Valid @RequestBody Mecanico mecanico) {
+                                             @Valid @RequestBody MecanicoRequestDTO dto) {
         try {
+            Mecanico mecanico = mapearDtoAEntidad(dto);
+
             return ResponseEntity.ok(mecanicoService.actualizar(id, mecanico));
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", e.getMessage()));
+                    .body(Map.of("error", e.getMessage()));
         }
     }
 
-    /**
-     * Endpoint DELETE para la eliminación de registros.
-     */
+    // Eliminar un mecánico por su ID.
     @Operation(summary = "Eliminar por ID")
     @DeleteMapping("/{id}")
     public ResponseEntity<Object> eliminar(@PathVariable String id) {
         try {
             mecanicoService.eliminar(id);
-            // Retorna HTTP 204 (No Content), indicando que la operación de borrado 
-            // fue exitosa y no se requiere enviar cuerpo de respuesta.
             return ResponseEntity.noContent().build();
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", e.getMessage()));
+                    .body(Map.of("error", e.getMessage()));
         }
+    }
+
+    // Método auxiliar para convertir el DTO recibido en la entidad Mecanico.
+    private Mecanico mapearDtoAEntidad(MecanicoRequestDTO dto) {
+        Mecanico mecanico = new Mecanico();
+        mecanico.setNombre(dto.getNombre());
+        mecanico.setEspecialidad(dto.getEspecialidad());
+        mecanico.setEstaDisponible(dto.isEstaDisponible());
+        return mecanico;
     }
 }
