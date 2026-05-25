@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.autocare.booking_service.dto.CitaRequestDTO;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -82,11 +84,13 @@ public class CitaController {
      */
     @Operation(summary = "Crear una nueva cita")
     @PostMapping
-        public ResponseEntity<Cita> crear(@Valid @RequestBody Cita cita) {
-            // Cero try-catch. Delega todo al Service.
-            // Si el Service detecta un error, lanzará un ResponseStatusException y Spring lo interceptará automáticamente.
-            return ResponseEntity.status(HttpStatus.CREATED).body(citaService.guardar(cita));
-        }
+    public ResponseEntity<Cita> crear(@Valid @RequestBody CitaRequestDTO citaRequest) {
+        // Convierte el DTO de entrada en la entidad Cita usada por el servicio
+        Cita cita = mapearDtoAEntidad(citaRequest);
+
+        // Persiste la nueva cita y devuelve 201 Created con el recurso creado
+        return ResponseEntity.status(HttpStatus.CREATED).body(citaService.guardar(cita));
+    }
 
     /**
      * PATCH /citas/{id}/estado?estado=CONFIRMADA - Cambia estado de cita.
@@ -121,5 +125,30 @@ public class CitaController {
         
         // 204 sin body = operación exitosa
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Convierte un CitaRequestDTO a entidad Cita.
+     * - Mapea los campos del DTO a la entidad.
+     * - Inicializa estado a PENDIENTE por defecto (en constructor de Cita).
+     * - Método auxiliar para mantener el controller limpio.
+     *
+     * @param dto objeto CitaRequestDTO con los datos de entrada
+     * @return entidad Cita lista para persistencia
+     */
+    private Cita mapearDtoAEntidad(CitaRequestDTO dto) {
+        // Instancia nueva entidad Cita
+        Cita cita = new Cita();
+        
+        // Mapea identificadores del cliente y vehículo
+        cita.setIdVehiculo(dto.getIdVehiculo());
+        cita.setIdCliente(dto.getIdCliente());
+        
+        // Mapea datos temporales y descriptivos
+        cita.setFechaHora(dto.getFechaHora());
+        cita.setMotivoBreve(dto.getMotivoBreve());
+        
+        // Retorna entidad lista para guardar en BD
+        return cita;
     }
 }

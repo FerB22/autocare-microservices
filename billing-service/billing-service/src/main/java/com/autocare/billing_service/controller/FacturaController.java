@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.autocare.billing_service.dto.FacturaRequestDTO;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -69,17 +71,16 @@ public class FacturaController {
 
     @Operation(summary = "Crear una nueva factura")
     @PostMapping
-    public ResponseEntity<Object> generar(@Valid @RequestBody Factura factura) {
-        // @Valid activa validaciones de Jakarta Validation sobre el cuerpo recibido
+    public ResponseEntity<Object> generar(@Valid @RequestBody FacturaRequestDTO facturaRequest) {
         try {
-            // Si la generación falla por reglas de negocio, el servicio lanza RuntimeException
-            // Aquí se captura y se devuelve 400 Bad Request con el mensaje de error
-            return ResponseEntity.status(HttpStatus.CREATED)
-                .body(facturaService.generar(factura));
+            // Mapea el DTO recibido a la entidad Factura
+            Factura factura = mapearDtoAEntidad(facturaRequest);
+            // Genera la factura mediante el servicio y retorna con status 201 Created
+            return ResponseEntity.status(HttpStatus.CREATED).body(facturaService.generar(factura));
         } catch (RuntimeException e) {
-            // 400 Bad Request con mensaje de error en JSON
+            // Si ocurre un error en el negocio, retorna 400 Bad Request con el mensaje de error
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("error", e.getMessage()));
+                    .body(Map.of("error", e.getMessage()));
         }
     }
 
@@ -112,5 +113,18 @@ public class FacturaController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(Map.of("error", e.getMessage()));
         }
+    }
+    
+    private Factura mapearDtoAEntidad(FacturaRequestDTO dto) {
+        // Crea una nueva instancia de la entidad Factura
+        Factura factura = new Factura();
+        // Mapea los campos relevantes del DTO a la entidad
+        // idOrden: identificador de la orden asociada a la factura
+        factura.setIdOrden(dto.getIdOrden());
+        // idCliente: identificador del cliente al que pertenece la factura
+        factura.setIdCliente(dto.getIdCliente());
+        // Se pueden añadir aquí más asignaciones si el DTO contiene
+        // otros campos (importe, fecha, items, etc.) en el futuro
+        return factura;
     }
 }

@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.autocare.fleet_service.dto.VehiculoRequestDTO;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -112,26 +114,43 @@ public class VehiculoController {
     /**
      * Endpoint POST para insertar un nuevo vehículo.
      * @Valid obliga a pasar por las restricciones de Jakarta (@NotBlank, Regex, etc.).
+     * 
+     * Flujo:
+     * 1. Recibe el DTO con los datos del vehículo desde el cliente.
+     * 2. Mapea el DTO a la entidad Vehiculo mediante mapearDtoAEntidad().
+     * 3. Persiste el vehículo llamando a vehiculoService.guardar().
+     * 4. Retorna HTTP 201 (CREATED) con la entidad guardada en el body.
      */
     @Operation(summary = "Crear un nuevo vehículo")
     @PostMapping
-    public ResponseEntity<Vehiculo> crear(@Valid @RequestBody Vehiculo vehiculo) {
-        // Si se inserta correctamente, retorna HTTP 201 (Created).
-        // Si falla una regla de negocio (ej. Patente ya registrada),
-        // el Service lanzará una excepción (ej. HTTP 409 Conflict) que Spring manejará.
-        return ResponseEntity.status(HttpStatus.CREATED)
-            .body(vehiculoService.guardar(vehiculo));
+    public ResponseEntity<Vehiculo> crear(@Valid @RequestBody VehiculoRequestDTO vehiculoRequest) {
+        // Transforma el DTO de entrada a entidad de dominio (desacoplamiento).
+        Vehiculo vehiculo = mapearDtoAEntidad(vehiculoRequest);
+        
+        // Delega la persistencia al servicio y retorna con código 201 (CREATED).
+        return ResponseEntity.status(HttpStatus.CREATED).body(vehiculoService.guardar(vehiculo));
     }
 
     // PUT /vehiculos/{id} → actualiza
     /**
      * Endpoint PUT para la actualización o reemplazo del recurso.
+     * Recibe un ID de vehículo y los nuevos datos, actualiza la entidad completa.
+     * 
+     * Flujo:
+     * 1. Extrae el ID del vehículo a actualizar desde la URI.
+     * 2. Valida el DTO de entrada mediante @Valid.
+     * 3. Transforma el DTO a entidad de dominio.
+     * 4. Delega la actualización al servicio.
+     * 5. Retorna HTTP 200 (OK) con la entidad actualizada.
      */
+    @Operation(summary = "Actualizar datos de un vehículo")
     @PutMapping("/{id}")
     public ResponseEntity<Vehiculo> actualizar(@PathVariable String id,
-                                              @Valid @RequestBody Vehiculo vehiculo) {
-        // Retorna HTTP 200 (OK) junto con el objeto vehículo modificado.
-        // Si el ID a actualizar no existe (404), el VehiculoService lanza la excepción.
+                                            @Valid @RequestBody VehiculoRequestDTO vehiculoRequest) {
+        // Mapea el DTO de entrada a la entidad Vehiculo (desacoplamiento).
+        Vehiculo vehiculo = mapearDtoAEntidad(vehiculoRequest);
+        
+        // Persiste los cambios llamando al servicio y retorna con código 200 (OK).
         return ResponseEntity.ok(vehiculoService.actualizar(id, vehiculo));
     }
 
@@ -146,5 +165,28 @@ public class VehiculoController {
         
         // Retorna HTTP 204 (No Content) estándar para eliminaciones exitosas.
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Transforma un DTO (Data Transfer Object) de entrada a la entidad de dominio.
+     * Desacopla la representación JSON recibida del cliente de la entidad interna.
+     * @param dto VehiculoRequestDTO con los datos del cliente.
+     * @return Entidad Vehiculo mapeada y lista para persistencia.
+     */
+    private Vehiculo mapearDtoAEntidad(VehiculoRequestDTO dto) {
+        // Instancia una nueva entidad vacía.
+        Vehiculo vehiculo = new Vehiculo();
+        
+        // Asigna cada campo del DTO a la entidad correspondiente.
+        vehiculo.setPatente(dto.getPatente());
+        vehiculo.setMarca(dto.getMarca());
+        vehiculo.setModelo(dto.getModelo());
+        vehiculo.setAnio(dto.getAnio());
+        vehiculo.setVinChasis(dto.getVinChasis());
+        // Referencia externa al cliente propietario en el microservicio de clientes.
+        vehiculo.setIdDuenio(dto.getIdDuenio());
+        
+        // Retorna la entidad poblada.
+        return vehiculo;
     }
 }
