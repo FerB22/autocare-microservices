@@ -7,6 +7,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -79,39 +81,31 @@ public class VehiculoController {
             .body(Map.of("error", "Vehículo no encontrado con ID: " + id));
     }
 
-    // ✅ NUEVO: GET /vehiculos/{id}/duenio → consulta el dueño en customer-service
+    // GET /vehiculos/{id}/duenio → consulta el dueño en customer-service
     /**
      * Patrón de Sub-recurso y Composición de API en Microservicios.
      * Este endpoint permite a los clientes consultar la información del dueño 
      * navegando a través de la relación del vehículo.
-     * 
-     * Funciona como un orquestador ligero: primero valida el recurso local, 
+     * * Funciona como un orquestador ligero: primero valida el recurso local, 
      * y luego delega la consulta remota al customer-service.
      */
     @Operation(summary = "Obtener el dueño de un vehículo")
     @GetMapping("/{id}/duenio")
-    public ResponseEntity<Object> obtenerDuenio(@PathVariable String id) {
+    public ResponseEntity<ClienteDTO> obtenerDuenio(@PathVariable String id) {
         // Primero buscamos el vehículo para obtener el idDuenio localmente.
-        Optional<Vehiculo> resultado = vehiculoService.buscarPorId(id);
-        if (resultado.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", "Vehículo no encontrado con ID: " + id));
-        }
+        // Si no existe, lanzamos un 404 directo en lugar de ensuciar con try-catch.
+        Vehiculo vehiculo = vehiculoService.buscarPorId(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehículo no encontrado con ID: " + id));
 
-        try {
-            // Se extrae la referencia externa (foreign key lógica).
-            String idDuenio = resultado.get().getIdDuenio();
-            // El servicio realiza una llamada HTTP síncrona y mapea el JSON a un DTO.
-            ClienteDTO cliente = vehiculoService.obtenerDuenio(idDuenio);
-            return ResponseEntity.ok(cliente); // HTTP 200 OK
-        } catch (Exception e) {
-            // Resiliencia: Si el customer-service está caído o responde con error,
-            // capturamos la falla y devolvemos un HTTP 503 (Service Unavailable)
-            // en lugar de un error genérico 500. Esto informa al cliente frontend
-            // que el problema es de red/disponibilidad y podría reintentar más tarde.
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(Map.of("error", "No se pudo consultar el customer-service: " + e.getMessage()));
-        }
+        // Se extrae la referencia externa (foreign key lógica).
+        String idDuenio = vehiculo.getIdDuenio();
+        
+        // El servicio realiza una llamada HTTP síncrona y mapea el JSON a un DTO.
+        // Resiliencia: Si el customer-service está caído, la captura de la falla
+        // y la respuesta HTTP 503 ahora suceden automáticamente dentro de VehiculoService.
+        ClienteDTO cliente = vehiculoService.obtenerDuenio(idDuenio);
+        
+        return ResponseEntity.ok(cliente); // HTTP 200 OK
     }
 
     // POST /vehiculos → crea nuevo
@@ -121,17 +115,12 @@ public class VehiculoController {
      */
     @Operation(summary = "Crear un nuevo vehículo")
     @PostMapping
-    public ResponseEntity<Object> crear(@Valid @RequestBody Vehiculo vehiculo) {
-        try {
-            Vehiculo nuevo = vehiculoService.guardar(vehiculo);
-            // Si se inserta correctamente, retorna HTTP 201 (Created).
-            return ResponseEntity.status(HttpStatus.CREATED).body(nuevo);
-        } catch (RuntimeException e) {
-            // Si falla una regla de negocio (ej. Patente ya registrada),
-            // se devuelve HTTP 409 (Conflict).
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<Vehiculo> crear(@Valid @RequestBody Vehiculo vehiculo) {
+        // Si se inserta correctamente, retorna HTTP 201 (Created).
+        // Si falla una regla de negocio (ej. Patente ya registrada),
+        // el Service lanzará una excepción (ej. HTTP 409 Conflict) que Spring manejará.
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(vehiculoService.guardar(vehiculo));
     }
 
     // PUT /vehiculos/{id} → actualiza
@@ -139,15 +128,11 @@ public class VehiculoController {
      * Endpoint PUT para la actualización o reemplazo del recurso.
      */
     @PutMapping("/{id}")
-    public ResponseEntity<Object> actualizar(@PathVariable String id,
+    public ResponseEntity<Vehiculo> actualizar(@PathVariable String id,
                                               @Valid @RequestBody Vehiculo vehiculo) {
-        try {
-            return ResponseEntity.ok(vehiculoService.actualizar(id, vehiculo));
-        } catch (RuntimeException e) {
-            // Si el ID a actualizar no existe, responde con HTTP 404 (Not Found).
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", e.getMessage()));
-        }
+        // Retorna HTTP 200 (OK) junto con el objeto vehículo modificado.
+        // Si el ID a actualizar no existe (404), el VehiculoService lanza la excepción.
+        return ResponseEntity.ok(vehiculoService.actualizar(id, vehiculo));
     }
 
     // DELETE /vehiculos/{id} → elimina
@@ -155,14 +140,11 @@ public class VehiculoController {
      * Endpoint DELETE para el borrado del recurso.
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Object> eliminar(@PathVariable String id) {
-        try {
-            vehiculoService.eliminar(id);
-            // Retorna HTTP 204 (No Content) estándar para eliminaciones exitosas.
-            return ResponseEntity.noContent().build();
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<Void> eliminar(@PathVariable String id) {
+        // Delega la eliminación y la validación de existencia al Service.
+        vehiculoService.eliminar(id);
+        
+        // Retorna HTTP 204 (No Content) estándar para eliminaciones exitosas.
+        return ResponseEntity.noContent().build();
     }
 }

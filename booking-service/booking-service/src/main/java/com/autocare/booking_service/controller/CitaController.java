@@ -82,18 +82,11 @@ public class CitaController {
      */
     @Operation(summary = "Crear una nueva cita")
     @PostMapping
-    public ResponseEntity<Object> crear(@Valid @RequestBody Cita cita) {
-        try {
-            // Delega reglas de negocio al servicio (verificación externa, conflictos)
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(citaService.guardar(cita));
-        } catch (RuntimeException e) {
-            // Try-catch de respaldo; normalmente el GlobalExceptionHandler lo captura
-            // (horario ocupado, vehículo ya agendado, cliente/vehículo inexistente)
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", e.getMessage()));
+        public ResponseEntity<Cita> crear(@Valid @RequestBody Cita cita) {
+            // Cero try-catch. Delega todo al Service.
+            // Si el Service detecta un error, lanzará un ResponseStatusException y Spring lo interceptará automáticamente.
+            return ResponseEntity.status(HttpStatus.CREATED).body(citaService.guardar(cita));
         }
-    }
 
     /**
      * PATCH /citas/{id}/estado?estado=CONFIRMADA - Cambia estado de cita.
@@ -122,16 +115,11 @@ public class CitaController {
      */
     @Operation(summary = "Eliminar cita")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Object> eliminar(@PathVariable String id) {
-        try {
-            // Delega eliminación al servicio (con validación previa)
-            citaService.eliminar(id);
-            // 204 sin body = operación exitosa
-            return ResponseEntity.noContent().build();
-        } catch (RuntimeException e) {
-            // 404 si cita no existe
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<Void> eliminar(@PathVariable String id) {
+        // Delega eliminación al servicio (el Service se encargará de lanzar un 404 si el ID no existe)
+        citaService.eliminar(id);
+        
+        // 204 sin body = operación exitosa
+        return ResponseEntity.noContent().build();
     }
 }

@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.autocare.customer_service.dto.ClienteRequestDTO;
+import com.autocare.customer_service.dto.ClienteResponseDTO;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -43,9 +46,17 @@ public class ClienteController {
      */
     @Operation(summary = "Listar todos los clientes")
     @GetMapping
-    public ResponseEntity<List<Cliente>> listar() {
-        // ResponseEntity.ok() es un atajo (builder) para retornar status 200
-        return ResponseEntity.ok(clienteService.listarTodos());
+    public ResponseEntity<List<ClienteResponseDTO>> listar() {
+        // Obtiene todos los clientes desde el servicio de negocio.
+        // El servicio devuelve entidades Cliente que luego se transforman
+        // en objetos de respuesta (DTO) adecuados para la API.
+        List<ClienteResponseDTO> lista = clienteService.listarTodos()
+            .stream()
+            .map(this::mapearEntidadAResponseDto)
+            .toList();
+
+        // Devuelve la lista convertida con código HTTP 200 (OK).
+        return ResponseEntity.ok(lista);
     }
 
     /**
@@ -55,15 +66,16 @@ public class ClienteController {
     @Operation(summary = "Obtener cliente por ID")
     @GetMapping("/{id}")
     public ResponseEntity<Object> buscarPorId(@PathVariable String id) {
+        // Busca el cliente en la base de datos por su ID único
         Optional<Cliente> resultado = clienteService.buscarPorId(id);
         
-        // Se evalúa si el Optional contiene datos
+        // Verifica si el cliente existe en los resultados
         if (resultado.isPresent()) {
-            return ResponseEntity.ok(resultado.get()); // HTTP 200 OK
+            // Si existe, devuelve HTTP 200 (OK) con los datos del cliente mapeados a DTO
+            return ResponseEntity.ok(mapearEntidadAResponseDto(resultado.get()));
         }
         
-        // Si no se encuentra, se arma manualmente una respuesta HTTP 404 (Not Found)
-        // usando un Map para estructurar el error en formato JSON: {"error": "..."}
+        // Si no existe, devuelve HTTP 404 (NOT_FOUND) con un mensaje de error
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
             .body(Map.of("error", "Cliente no encontrado con ID: " + id));
     }
@@ -72,38 +84,37 @@ public class ClienteController {
      * Endpoint GET adicional para buscar a un cliente mediante su correo electrónico.
      * Útil para validaciones o búsquedas donde no se conoce el ID interno.
      */
+    @Operation(summary = "Buscar cliente por email")
     @GetMapping("/email/{email}")
     public ResponseEntity<Object> buscarPorEmail(@PathVariable String email) {
         Optional<Cliente> resultado = clienteService.buscarPorEmail(email);
-        
+        // Llama al servicio para buscar un cliente por su email.
+        // El servicio devuelve un Optional<Cliente> porque el cliente puede no existir.
         if (resultado.isPresent()) {
-            return ResponseEntity.ok(resultado.get());
+            // Si el Optional contiene un Cliente, lo mapeamos a DTO y devolvemos HTTP 200 (OK).
+            return ResponseEntity.ok(mapearEntidadAResponseDto(resultado.get()));
         }
-        
-        // Retorna HTTP 404 si el email no existe en la base de datos
+        // Si no se encuentra, devolvemos HTTP 404 (NOT_FOUND) con un cuerpo que
+        // contiene un mensaje de error en formato clave/valor.
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
             .body(Map.of("error", "Cliente no encontrado con email: " + email));
     }
 
-    /**
+/**
      * Endpoint POST para registrar un nuevo cliente en el sistema.
      * @Valid Ejecuta las validaciones de Jakarta (ej. @NotBlank, @Email) sobre el DTO/Modelo.
      * @RequestBody Convierte el JSON entrante de la petición HTTP al objeto Java 'Cliente'.
      */
     @Operation(summary = "Crear un nuevo cliente")
     @PostMapping
-    public ResponseEntity<Object> crear(@Valid @RequestBody Cliente cliente) {
-        try {
-            // Si la creación es exitosa, se retorna HTTP 201 (Created), que es el
-            // estándar REST correcto cuando se inserta un nuevo recurso.
-            return ResponseEntity.status(HttpStatus.CREATED)
-                .body(clienteService.guardar(cliente));
-        } catch (RuntimeException e) {
-            // Se asume que el servicio lanza una excepción si se viola una regla (ej. email duplicado).
-            // Se responde con HTTP 409 (Conflict) indicando que hay un conflicto con el estado actual del servidor.
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<ClienteResponseDTO> crear(@Valid @RequestBody ClienteRequestDTO clienteRequest) {
+        // Convierte el DTO recibido en la petición a la entidad de dominio Cliente.
+        Cliente cliente = mapearDtoAEntidad(clienteRequest);
+        // Persiste el cliente usando el servicio y obtiene la entidad guardada.
+        Cliente clienteGuardado = clienteService.guardar(cliente);
+        // Devuelve la respuesta con código 201 CREATED y el cliente guardado convertido a DTO.
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(mapearEntidadAResponseDto(clienteGuardado));
     }
 
     /**
@@ -111,18 +122,23 @@ public class ClienteController {
      * La convención REST del método PUT implica que se actualiza (o reemplaza)
      * el recurso completo en base al ID proporcionado.
      */
+    @Operation(summary = "Actualizar datos de un cliente")
     @PutMapping("/{id}")
-    public ResponseEntity<Object> actualizar(@PathVariable String id,
-                                              @Valid @RequestBody Cliente cliente) {
-        try {
-            // Retorna HTTP 200 (OK) junto con el objeto cliente modificado
-            return ResponseEntity.ok(clienteService.actualizar(id, cliente));
-        } catch (RuntimeException e) {
-            // Si el cliente con ese ID no existe, el servicio lanza una excepción 
-            // que se captura aquí para devolver HTTP 404 (Not Found).
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<ClienteResponseDTO> actualizar(@PathVariable String id,
+                                                        @Valid @RequestBody ClienteRequestDTO clienteRequest) {
+        // Convierte el DTO recibido en la petición a la entidad de dominio
+        // Esto asegura que solo los campos permitidos en la API se copien
+        // a la entidad antes de enviarla al servicio de persistencia.
+        Cliente cliente = mapearDtoAEntidad(clienteRequest);
+
+        // Llama al servicio para actualizar el cliente identificado por 'id'.
+        // El servicio se encarga de validar la existencia y aplicar los
+        // cambios en la base de datos (o lanzar una excepción si corresponde).
+        Cliente clienteActualizado = clienteService.actualizar(id, cliente);
+
+        // Mapea la entidad resultante a un DTO de respuesta y devuelve
+        // HTTP 200 (OK) con el cliente actualizado en el cuerpo.
+        return ResponseEntity.ok(mapearEntidadAResponseDto(clienteActualizado));
     }
 
     /**
@@ -130,16 +146,51 @@ public class ClienteController {
      */
     @Operation(summary = "Eliminar cliente")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Object> eliminar(@PathVariable String id) {
-        try {
-            clienteService.eliminar(id);
-            // HTTP 204 (No Content) indica que la operación fue un éxito, 
-            // pero que el servidor no devolverá ningún contenido en el body.
-            return ResponseEntity.noContent().build();
-        } catch (RuntimeException e) {
-            // Retorna HTTP 404 si se intenta eliminar un ID inexistente
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", e.getMessage()));
-        }
+    public ResponseEntity<Void> eliminar(@PathVariable String id) {
+        // Delega la eliminación y la validación de existencia al Service.
+        clienteService.eliminar(id);
+        
+        // HTTP 204 (No Content) indica que la operación fue un éxito, 
+        // pero que el servidor no devolverá ningún contenido en el body.
+        return ResponseEntity.noContent().build();
+    }
+
+    private Cliente mapearDtoAEntidad(ClienteRequestDTO dto) {
+        // Crea una nueva instancia de Cliente y copia los campos desde el DTO
+        // El DTO (ClienteRequestDTO) proviene de la petición HTTP y contiene
+        // únicamente los datos necesarios para crear/actualizar la entidad.
+        Cliente cliente = new Cliente();
+
+        // Mapea campo por campo desde el DTO hacia la entidad
+        cliente.setNombre(dto.getNombre());     // Nombre del cliente
+        cliente.setApellido(dto.getApellido()); // Apellido del cliente
+        cliente.setEmail(dto.getEmail());       // Correo electrónico
+        cliente.setTelefono(dto.getTelefono()); // Teléfono de contacto
+        cliente.setDireccion(dto.getDireccion()); // Dirección física
+
+        // Retorna la entidad lista para ser usada por el servicio (persistencia/actualización)
+        return cliente;
+    }
+
+    private ClienteResponseDTO mapearEntidadAResponseDto(Cliente cliente) {
+        // Crea una nueva instancia del DTO de respuesta que se enviará al cliente
+        ClienteResponseDTO dto = new ClienteResponseDTO();
+
+        // Mapea el identificador único de la entidad al DTO
+        dto.setIdCliente(cliente.getIdCliente());
+
+        // Mapea los datos personales básicos del cliente
+        dto.setNombre(cliente.getNombre());      // Nombre propio
+        dto.setApellido(cliente.getApellido());  // Apellido o apellidos
+
+        // Información de contacto
+        dto.setEmail(cliente.getEmail());        // Correo electrónico
+        dto.setTelefono(cliente.getTelefono());  // Teléfono de contacto
+
+        // Dirección física del cliente (si está disponible)
+        dto.setDireccion(cliente.getDireccion());
+
+        // Devuelve el DTO completamente poblado
+        return dto;
     }
 }

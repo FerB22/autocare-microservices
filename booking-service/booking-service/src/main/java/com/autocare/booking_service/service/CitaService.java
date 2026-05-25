@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Optional;
 
@@ -95,6 +97,17 @@ public class CitaService {
      */
     public Cita guardar(Cita cita) {
 
+        // ── REGLA NUEVA (IE 2.2.5): 24 horas de anticipación mínima ────────────────
+        java.time.LocalDateTime mananaMismaHora = java.time.LocalDateTime.now().plusDays(1);
+
+        if (cita.getFechaHora().isBefore(mananaMismaHora)) {
+            log.warn("Intento de agendar cita sin 24 horas de anticipación: {}", cita.getFechaHora());
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, 
+                "Las citas deben agendarse con al menos 24 horas de anticipación."
+            );
+        }
+
         // ── REGLA 1: El vehículo debe existir en el sistema ──────────────────
         VehiculoDTO vehiculo = verificarVehiculo(cita.getIdVehiculo());
         log.info("Vehículo verificado: {} {}", vehiculo.getMarca(), vehiculo.getModelo());
@@ -104,16 +117,15 @@ public class CitaService {
         log.info("Cliente verificado: {} {}", cliente.getNombre(), cliente.getApellido());
 
         // ── REGLA 3: No puede haber dos citas en el mismo horario ────────────
-        // Se ignoran las citas con estado CANCELADA porque no "ocupan" el horario.
         boolean horarioOcupado = citaRepository
                 .existsByFechaHoraAndEstadoNot(cita.getFechaHora(), Cita.EstadoCita.CANCELADA);
 
         if (horarioOcupado) {
-            // Registro y excepción clara para que el controlador devuelva el código HTTP apropiado
-            log.warn("Intento de agendar en horario ya ocupado: {}", cita.getFechaHora());
-            throw new RuntimeException(
-                "Ya existe una cita agendada para el horario: " + cita.getFechaHora() +
-                ". Por favor elige otro horario."
+            // Log de advertencia.
+            log.warn("Intento de agendar en horario ya ocupado: {}", cita.getFechaHora());  
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Ya existe una cita agendada para el horario: " + cita.getFechaHora() + ". Por favor elige otro."
             );
         }
 
@@ -124,9 +136,23 @@ public class CitaService {
 
         if (citasActivasDelVehiculo >= 1) {
             log.warn("Vehículo {} ya tiene una cita confirmada activa", cita.getIdVehiculo());
-            throw new RuntimeException(
-                "El vehículo ya tiene una cita CONFIRMADA pendiente. " +
-                "Cancélala antes de agendar una nueva."
+            
+            // Excepción específica que le dice a Spring Boot que devuelva un 409
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "El vehículo ya tiene una cita CONFIRMADA pendiente. Cancélala antes de agendar una nueva."
+            );
+        }
+
+        // ── REGLA DE EMERGENCIA: No se agenda fines de semana ────────────────
+        // Extraemos el día de la semana a partir de la fecha de la cita
+        java.time.DayOfWeek diaDeLaSemana = cita.getFechaHora().getDayOfWeek();
+
+        if (diaDeLaSemana == java.time.DayOfWeek.SATURDAY || diaDeLaSemana == java.time.DayOfWeek.SUNDAY) {
+            log.warn("Intento de agendar cita en fin de semana: {}", cita.getFechaHora());
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, // Usamos 400 porque es un dato semánticamente inválido para el negocio
+                "El taller Autocare no opera los fines de semana. Por favor, elija un día de lunes a viernes."
             );
         }
 
@@ -254,19 +280,24 @@ public class CitaService {
      * - En producción considerar timeouts, retries y circuit-breaker (Resilience4j).
      */
     public VehiculoDTO verificarVehiculo(String idVehiculo) {
-        try {
-            return webClientBuilder.build()
-                    .get()
-                    .uri("http://fleet-service/vehiculos/" + idVehiculo)
-                    .retrieve()
-                    .bodyToMono(VehiculoDTO.class)
-                    .block();
-        } catch (WebClientResponseException e) {
-            // Log con contexto y re-lanzar excepción de negocio para que el controlador la maneje
-            log.error("Vehículo con ID {} no encontrado en fleet-service", idVehiculo);
-            throw new RuntimeException("El vehículo no existe en el sistema: " + idVehiculo);
+            try {
+                return webClientBuilder.build()
+                        .get()
+                        // Cambiamos la URL a propósito para simular que el servicio no existe o está caído
+                        .uri("http://fleet-service-apagado/vehiculos/" + idVehiculo)
+                        .retrieve()
+                        .bodyToMono(VehiculoDTO.class)
+                        .block();
+            } catch (Exception e) { 
+                // Atrapamos cualquier error de conexión y lo convertimos en un 503
+                log.error("Error de comunicación con fleet-service: {}", e.getMessage());
+                
+                throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, 
+                    "Servicio de flota temporalmente inactivo. No se puede agendar en este momento."
+                );
+            }
         }
-    }
 
     /**
      * Verifica la existencia del cliente consultando customer-service.

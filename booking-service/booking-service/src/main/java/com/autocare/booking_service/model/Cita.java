@@ -32,7 +32,7 @@ public class Cita {
     private String idVehiculo;
 
     /**
-     * Referencia lógica al cliente (ID proveniente de customer-service). [cite: 111]
+     * Referencia lógica al cliente (ID proveniente de customer-service).
      * Es fundamental para la trazabilidad y comunicación con el microservicio de clientes.
      */
     @NotBlank(message = "El id del cliente es obligatorio")
@@ -40,7 +40,7 @@ public class Cita {
 
     /**
      * Fecha y hora programada para la cita.
-     * - @NotNull: Campo obligatorio en la creación. [cite: 322]
+     * - @NotNull: Campo obligatorio en la creación.
      * - @Future: Regla de negocio crítica que impide agendar citas en el pasado.
      */
     @NotNull(message = "La fecha y hora son obligatorias")
@@ -55,7 +55,7 @@ public class Cita {
     private String motivoBreve;
 
     /**
-     * Estado actual de la cita en su ciclo de vida. [cite: 39]
+     * Estado actual de la cita en su ciclo de vida.
      * Por defecto se crea como CONFIRMADA. Se almacena como STRING en BD para legibilidad.
      */
     @Enumerated(EnumType.STRING)
@@ -64,8 +64,8 @@ public class Cita {
     /**
      * Define los estados posibles para una cita.
      * - CONFIRMADA: Cita vigente y activa. 
-     * - CANCELADA: El cliente o el taller anularon la reserva. [cite: 40]
-     * - EJECUTADA: El servicio ya fue realizado y la cita finalizó. [cite: 39]
+     * - CANCELADA: El cliente o el taller anularon la reserva.
+     * - EJECUTADA: El servicio ya fue realizado y la cita finalizó.
      */
     public enum EstadoCita {
         CONFIRMADA, CANCELADA, EJECUTADA
