@@ -3,85 +3,80 @@ spring:
     name: api-gateway
   cloud:
     gateway:
-      server:
-        webflux:
-          routes:
-            - id: fleet-service
-              uri: lb://fleet-service
-              predicates:
-                - Path=/api/vehiculos/**
-              filters:
-                - StripPrefix=1
+      routes:
+        # 👤 Dominio del Cliente y Atención
+        - id: garage-service
+          uri: lb://garage-service
+          predicates:
+            - Path=/api/garage/**
+          filters:
+            - StripPrefix=1
 
-            - id: customer-service
-              uri: lb://customer-service
-              predicates:
-                - Path=/api/clientes/**
-              filters:
-                - StripPrefix=1
+        - id: booking-service
+          uri: lb://booking-service
+          predicates:
+            - Path=/api/reservas/**
+          filters:
+            - StripPrefix=1
 
-            - id: booking-service
-              uri: lb://booking-service
-              predicates:
-                - Path=/api/reservas/**
-              filters:
-                - StripPrefix=1
+        - id: loyalty-service
+          uri: lb://loyalty-service
+          predicates:
+            - Path=/api/lealtad/**
+          filters:
+            - StripPrefix=1
 
-            - id: checkin-service
-              uri: lb://checkin-service
-              predicates:
-                - Path=/api/recepciones/**
-              filters:
-                - StripPrefix=1
+        # 🛠️ Dominio del Taller y Operaciones
+        - id: workshop-service
+          uri: lb://workshop-service
+          predicates:
+            - Path=/api/taller/**
+          filters:
+            - StripPrefix=1
 
-            - id: workflow-service
-              uri: lb://workflow-service
-              predicates:
-                - Path=/api/ordenes/**
-              filters:
-                - StripPrefix=1
+        - id: diagnostics-service
+          uri: lb://diagnostics-service
+          predicates:
+            - Path=/api/diagnosticos/**
+          filters:
+            - StripPrefix=1
 
-            - id: estimation-service
-              uri: lb://estimation-service
-              predicates:
-                - Path=/api/cotizaciones/**
-              filters:
-                - StripPrefix=1
+        - id: hr-service
+          uri: lb://hr-service
+          predicates:
+            - Path=/api/personal/**
+          filters:
+            - StripPrefix=1
 
-            - id: spare-parts-service
-              uri: lb://spare-parts-service
-              predicates:
-                - Path=/api/repuestos/**
-              filters:
-                - StripPrefix=1
+        # 📦 Dominio de Suministros
+        - id: inventory-service
+          uri: lb://inventory-service
+          predicates:
+            - Path=/api/inventario/**
+          filters:
+            - StripPrefix=1
 
-            - id: hr-service
-              uri: lb://hr-service
-              predicates:
-                - Path=/api/mecanicos/**
-              filters:
-                - StripPrefix=1
+        - id: procurement-service
+          uri: lb://procurement-service
+          predicates:
+            - Path=/api/compras/**
+          filters:
+            - StripPrefix=1
 
-            - id: billing-service
-              uri: lb://billing-service
-              predicates:
-                - Path=/api/facturas/**
-              filters:
-                - StripPrefix=1
+        # 💰 Dominio Financiero y Transversal
+        - id: billing-service
+          uri: lb://billing-service
+          predicates:
+            - Path=/api/facturacion/**
+          filters:
+            - StripPrefix=1
 
-            - id: crm-service
-              uri: lb://crm-service
-              predicates:
-                - Path=/api/interacciones/**
-              filters:
-                - StripPrefix=1
-
-            - id: notification-service
-              uri: lb://notification-service
-              predicates:
-                - Path=/api/notificaciones/**
-              filters:
-                - StripPrefix=1
+        - id: analytics-service
+          uri: lb://analytics-service
+          predicates:
+            - Path=/api/reportes/**
+          filters:
+            - StripPrefix=1
 
 server:
   port: 8080

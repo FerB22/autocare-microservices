@@ -22,3 +22,5 @@ cb750da18a28afb675641a345b4bf042c35d3a1c 2907122db824dfeef5824d77cfe2779ed180a53
 2907122db824dfeef5824d77cfe2779ed180a532 9027e641200fcf338fa03846b28bfc69ae3da7a1 FerB22 <fernandobarra052@gmail.com> 1779728739 -0400	commit: Añadir directorios DTO en servicios core e inicializar spare-parts-service
 9027e641200fcf338fa03846b28bfc69ae3da7a1 af057573e31fd654f60838cffc90119b5de39460 FerB22 <fernandobarra052@gmail.com> 1779728999 -0400	commit (merge): Resolver conflictos de fusión con la rama remota
 af057573e31fd654f60838cffc90119b5de39460 9c5a8d5dd47abac75fa2da3b4eecafe137094d4d FerB22 <fernandobarra052@gmail.com> 1779730013 -0400	commit: Añadir CotizacionRequestDTO en estimation-service
+9c5a8d5dd47abac75fa2da3b4eecafe137094d4d 90a6cb6a13b78ca1785181b32974c5089915c263 FerB22 <fernandobarra052@gmail.com> 1779730171 -0400	commit (merge): Resolver conflicto de fusión
+90a6cb6a13b78ca1785181b32974c5089915c263 90a6cb6a13b78ca1785181b32974c5089915c263 FerB22 <fernandobarra052@gmail.com> 1781119404 -0400	checkout: moving from main to feature/gran-actualizacion

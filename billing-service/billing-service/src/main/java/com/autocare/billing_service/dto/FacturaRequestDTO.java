@@ -1,24 +1,18 @@
 package com.autocare.billing_service.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
 
-/**
- * DTO de entrada para la generación de una factura.
- * Recibe solo los datos que el cliente debe proveer.
- * Los campos calculados (subtotal, impuesto, total) los genera el servicio.
- */
-public class FacturaRequestDTO {
+public record FacturaRequestDTO(
+        @NotNull(message = "El ID de la orden de trabajo es obligatorio") 
+        Long ordenTrabajoId,
 
-    @NotBlank(message = "El id de la orden es obligatorio")
-    private String idOrden;
+        @NotNull(message = "El subtotal es obligatorio") 
+        @Min(value = 0, message = "El subtotal no puede ser negativo") 
+        BigDecimal subtotal,
 
-    @NotBlank(message = "El id del cliente es obligatorio")
-    private String idCliente;
-
-    // Getters y Setters
-    public String getIdOrden() { return idOrden; }
-    public void setIdOrden(String idOrden) { this.idOrden = idOrden; }
-
-    public String getIdCliente() { return idCliente; }
-    public void setIdCliente(String idCliente) { this.idCliente = idCliente; }
-}
+        @NotNull(message = "Los impuestos son obligatorios") 
+        @Min(value = 0, message = "Los impuestos no pueden ser negativos") 
+        BigDecimal impuestos
+) {}

@@ -1,73 +1,39 @@
 package com.autocare.booking_service.model;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.*;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
-/**
- * Entidad JPA que representa una Cita en el sistema de reserva. [cite: 108]
- * - Utiliza Lombok (@Data) para reducir código boilerplate (getters/setters). [cite: 315]
- * - Define la estructura de la tabla 'citas' en la base de datos de persistencia. [cite: 36]
- */
-@Data
 @Entity
 @Table(name = "citas")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 public class Cita {
 
-    /**
-     * Identificador único de la cita.
-     * Se genera automáticamente usando la estrategia UUID para mayor escalabilidad
-     * en entornos distribuidos/microservicios.
-     */
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private String idCita;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id; // Cambiado de String a Long para mantener cohesión
 
-    /**
-     * Referencia lógica al vehículo (ID proveniente de fleet-service). [cite: 89]
-     * La validación @NotBlank asegura que no se procesen registros sin un vehículo asociado. [cite: 290]
-     */
-    @NotBlank(message = "El id del vehículo es obligatorio")
-    private String idVehiculo;
+    @Column(nullable = false)
+    private Long vehiculoId; // Alineado con garage-service
 
-    /**
-     * Referencia lógica al cliente (ID proveniente de customer-service).
-     * Es fundamental para la trazabilidad y comunicación con el microservicio de clientes.
-     */
-    @NotBlank(message = "El id del cliente es obligatorio")
-    private String idCliente;
+    @Column(nullable = false)
+    private Long clienteId; // Alineado con garage-service
 
-    /**
-     * Fecha y hora programada para la cita.
-     * - @NotNull: Campo obligatorio en la creación.
-     * - @Future: Regla de negocio crítica que impide agendar citas en el pasado.
-     */
-    @NotNull(message = "La fecha y hora son obligatorias")
-    @Future(message = "La cita debe ser en una fecha futura")
+    @Column(nullable = false)
     private LocalDateTime fechaHora;
 
-    /**
-     * Descripción corta del problema o servicio solicitado (ej: "Cambio de aceite").
-     * Ayuda al mecánico a tener un contexto previo antes de la recepción.
-     */
-    @NotBlank(message = "El motivo es obligatorio")
-    private String motivoBreve;
+    @Column(nullable = false)
+    private String motivo;
 
-    /**
-     * Estado actual de la cita en su ciclo de vida.
-     * Por defecto se crea como CONFIRMADA. Se almacena como STRING en BD para legibilidad.
-     */
     @Enumerated(EnumType.STRING)
-    private EstadoCita estado = EstadoCita.CONFIRMADA;
+    @Column(nullable = false)
+    private EstadoCita estado = EstadoCita.AGENDADA;
 
-    /**
-     * Define los estados posibles para una cita.
-     * - CONFIRMADA: Cita vigente y activa. 
-     * - CANCELADA: El cliente o el taller anularon la reserva.
-     * - EJECUTADA: El servicio ya fue realizado y la cita finalizó.
-     */
     public enum EstadoCita {
-        CONFIRMADA, CANCELADA, EJECUTADA
+        AGENDADA, CONFIRMADA, CANCELADA, EJECUTADA
     }
 }

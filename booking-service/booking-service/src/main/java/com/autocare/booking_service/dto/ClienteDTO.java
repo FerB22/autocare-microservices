@@ -47,7 +47,7 @@ public class ClienteDTO {
 
     /**
      * Teléfono del cliente.
-     * - Formato chileno: +56 9 XX XXX XXXX.
+     * - Formato chileno: +56 9XXXXX XXXX.
      * - Opcional pero recomendado.
      */
     @Pattern(regexp = "^(\\+56|0)?9\\d{8}$", 
